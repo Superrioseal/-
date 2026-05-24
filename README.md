@@ -1,5 +1,7 @@
 # Classification Map ROI Zoom
 
+做对比实验的时候，看到其他论文在展示结果时会把分类结果的局部区域放大，方便读者比较局部细节和模型表现。这个项目就是为了快速生成这种“原图 + 红框局部放大”的分类结果图。
+
 A lightweight local web tool for adding a red ROI box and a side-by-side zoomed crop to remote sensing classification maps.
 
 It is designed for paper figure preparation: select one region on a reference image, save the ROI coordinates, and apply the same ROI to all method result maps in the same dataset folder.
