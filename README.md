@@ -6,6 +6,10 @@ A lightweight local web tool for adding a red ROI box and a side-by-side zoomed 
 
 It is designed for paper figure preparation: select one region on a reference image, save the ROI coordinates, and apply the same ROI to all method result maps in the same dataset folder.
 
+## 效果展示
+
+![Classification map ROI zoom demo](assets/demo.png)
+
 ## Features
 
 - Load local image files through the browser UI.
