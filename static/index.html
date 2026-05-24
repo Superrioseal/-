@@ -1,0 +1,475 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Classification Map ROI Zoom</title>
+  <style>
+    :root {
+      --bg: #f5f5f2;
+      --panel: #ffffff;
+      --text: #191919;
+      --muted: #666;
+      --line: #d8d8d2;
+      --accent: #c81414;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Times New Roman", SimSun, serif;
+      color: var(--text);
+      background: var(--bg);
+    }
+    header {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--line);
+      background: #fff;
+      font-size: 18px;
+      font-weight: 700;
+    }
+    main {
+      display: grid;
+      grid-template-columns: 330px minmax(0, 1fr);
+      gap: 14px;
+      padding: 14px;
+      min-height: calc(100vh - 52px);
+    }
+    aside, section {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 6px;
+    }
+    aside {
+      padding: 12px;
+      overflow: auto;
+    }
+    section {
+      padding: 12px;
+      min-width: 0;
+    }
+    label {
+      display: block;
+      margin: 10px 0 4px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    input {
+      width: 100%;
+      height: 30px;
+      padding: 4px 7px;
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      font-family: Consolas, monospace;
+      font-size: 12px;
+    }
+    .checkline {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      margin-top: 10px;
+      font-size: 13px;
+    }
+    .checkline input {
+      width: 16px;
+      height: 16px;
+    }
+    .row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .pathrow {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 76px;
+      gap: 8px;
+    }
+    button {
+      height: 32px;
+      border: 1px solid #b7b7b0;
+      border-radius: 4px;
+      background: #f8f8f6;
+      cursor: pointer;
+      font-family: inherit;
+      font-weight: 700;
+    }
+    button.primary {
+      color: #fff;
+      border-color: var(--accent);
+      background: var(--accent);
+    }
+    .actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .status {
+      margin-top: 10px;
+      min-height: 40px;
+      padding: 8px;
+      border: 1px solid var(--line);
+      background: #fbfbf9;
+      color: #333;
+      font-size: 12px;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+    .viewer {
+      width: 100%;
+      height: calc(100vh - 100px);
+      overflow: auto;
+      background:
+        linear-gradient(45deg, #eee 25%, transparent 25%),
+        linear-gradient(-45deg, #eee 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #eee 75%),
+        linear-gradient(-45deg, transparent 75%, #eee 75%);
+      background-size: 18px 18px;
+      background-position: 0 0, 0 9px, 9px -9px, -9px 0;
+      border: 1px solid var(--line);
+    }
+    canvas {
+      display: block;
+      cursor: crosshair;
+      image-rendering: pixelated;
+      background: #fff;
+    }
+    .hint {
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.45;
+      margin-top: 8px;
+    }
+  </style>
+</head>
+<body>
+  <header>Classification Map ROI Zoom</header>
+  <main>
+    <aside>
+      <label>图片路径</label>
+      <div class="pathrow">
+        <input id="imagePath" placeholder="选择或输入图片路径">
+        <button id="pickImageBtn">选择</button>
+      </div>
+      <div class="actions">
+        <button id="loadBtn" class="primary">加载图片</button>
+        <button id="clearBtn">清空框</button>
+      </div>
+
+      <label>ROI 坐标</label>
+      <div class="row">
+        <input id="x" placeholder="x">
+        <input id="y" placeholder="y">
+        <input id="w" placeholder="w">
+        <input id="h" placeholder="h">
+      </div>
+
+      <label>ROI 保存路径</label>
+      <input id="roiPath" value="D:\Desktop\roi.json">
+      <div class="actions">
+        <button id="saveBtn" class="primary">保存 ROI</button>
+      </div>
+
+      <label>批量输入文件夹</label>
+      <div class="pathrow">
+        <input id="inputDir" placeholder="选择或输入批量图片文件夹">
+        <button id="pickInputBtn">选择</button>
+      </div>
+      <label>批量输出文件夹</label>
+      <div class="pathrow">
+        <input id="outDir" value="D:\Desktop\roi_zoom_output">
+        <button id="pickOutputBtn">选择</button>
+      </div>
+
+      <div class="row">
+        <div>
+          <label>红框/连线粗细</label>
+          <input id="border" value="4">
+        </div>
+        <div>
+          <label>间隔</label>
+          <input id="gap" value="0">
+        </div>
+      </div>
+      <div class="checkline">
+        <input id="connectors" type="checkbox" checked>
+        <span>显示右侧连接线</span>
+      </div>
+      <div class="checkline">
+        <input id="scaleRoi" type="checkbox" checked>
+        <span>不同尺寸图片自动缩放 ROI</span>
+      </div>
+      <div class="row">
+        <div>
+          <label>放大图高度比例</label>
+          <input id="zoomHeightRatio" value="1.0">
+        </div>
+        <div>
+          <label>指定放大倍数</label>
+          <input id="zoomScale" placeholder="可空">
+        </div>
+      </div>
+
+      <div class="actions">
+        <button id="applyBtn" class="primary">批量生成</button>
+        <button id="listBtn">列出图片</button>
+      </div>
+
+      <div class="hint">
+        在右侧图片上拖动即可画红框；松开鼠标后坐标会自动更新。
+        确定区域后点“保存 ROI”，再点“批量生成”应用到同文件夹所有图片。
+      </div>
+      <div id="status" class="status">等待加载图片。</div>
+    </aside>
+    <section>
+      <div class="viewer">
+        <canvas id="canvas"></canvas>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const canvas = $("canvas");
+    const ctx = canvas.getContext("2d");
+    const image = new Image();
+    let originalW = 0;
+    let originalH = 0;
+    let displayScale = 1;
+    let dragStart = null;
+    let roi = null;
+
+    function setStatus(text) {
+      $("status").textContent = text;
+    }
+
+    function normalizeSlashes(path) {
+      return path.replace(/\//g, "\\");
+    }
+
+    function parentDir(path) {
+      path = normalizeSlashes(path);
+      const idx = path.lastIndexOf("\\");
+      return idx >= 0 ? path.slice(0, idx) : "";
+    }
+
+    function basename(path) {
+      path = normalizeSlashes(path);
+      const idx = path.lastIndexOf("\\");
+      return idx >= 0 ? path.slice(idx + 1) : path;
+    }
+
+    function datasetNameFromImage(path) {
+      const dir = parentDir(path);
+      const folder = basename(dir);
+      if (folder) return folder;
+      const name = basename(path);
+      return name.replace(/\.[^.]+$/, "") || "roi";
+    }
+
+    function desktopPath() {
+      return "D:\\Desktop";
+    }
+
+    function updateDerivedPathsFromImage(path, overwrite = true) {
+      if (!path) return;
+      const dir = parentDir(path);
+      const dataset = datasetNameFromImage(path);
+      if (overwrite || !$("inputDir").value.trim()) {
+        $("inputDir").value = dir;
+      }
+      if (overwrite || !$("roiPath").value.trim()) {
+        $("roiPath").value = `${desktopPath()}\\${dataset}_roi.json`;
+      }
+      if (overwrite || !$("outDir").value.trim()) {
+        $("outDir").value = `${desktopPath()}\\${dataset}_zoom`;
+      }
+    }
+
+    function getRoiFromInputs() {
+      return {
+        x: Number($("x").value || 0),
+        y: Number($("y").value || 0),
+        w: Number($("w").value || 0),
+        h: Number($("h").value || 0),
+      };
+    }
+
+    function setRoi(next) {
+      roi = next;
+      $("x").value = Math.round(next.x);
+      $("y").value = Math.round(next.y);
+      $("w").value = Math.round(next.w);
+      $("h").value = Math.round(next.h);
+      redraw();
+    }
+
+    function redraw() {
+      if (!originalW) return;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+      if (roi && roi.w > 0 && roi.h > 0) {
+        const originalLineWidth = Math.max(1, Number($("border").value || 4));
+        const lineWidth = Math.max(1, originalLineWidth * displayScale);
+        ctx.strokeStyle = "#ff0000";
+        ctx.lineWidth = lineWidth;
+        ctx.strokeRect(
+          roi.x * displayScale,
+          roi.y * displayScale,
+          roi.w * displayScale,
+          roi.h * displayScale
+        );
+        if ($("connectors").checked) {
+          ctx.beginPath();
+          ctx.moveTo((roi.x + roi.w) * displayScale, roi.y * displayScale);
+          ctx.lineTo(canvas.width, 0);
+          ctx.moveTo((roi.x + roi.w) * displayScale, (roi.y + roi.h) * displayScale);
+          ctx.lineTo(canvas.width, canvas.height);
+          ctx.stroke();
+        }
+      }
+    }
+
+    function canvasPos(event) {
+      const rect = canvas.getBoundingClientRect();
+      return {
+        x: (event.clientX - rect.left) / displayScale,
+        y: (event.clientY - rect.top) / displayScale,
+      };
+    }
+
+    async function loadImage() {
+      const path = $("imagePath").value.trim();
+      updateDerivedPathsFromImage(path, true);
+      image.onload = () => {
+        originalW = image.naturalWidth;
+        originalH = image.naturalHeight;
+        displayScale = Math.min(1100 / originalW, 760 / originalH, 1);
+        canvas.width = Math.round(originalW * displayScale);
+        canvas.height = Math.round(originalH * displayScale);
+        roi = null;
+        redraw();
+        setStatus(`已加载：${path}\n原始尺寸：${originalW} x ${originalH}`);
+      };
+      image.onerror = () => setStatus("图片加载失败，请检查路径。");
+      image.src = `/api/image?path=${encodeURIComponent(path)}&t=${Date.now()}`;
+    }
+
+    canvas.addEventListener("mousedown", (event) => {
+      dragStart = canvasPos(event);
+    });
+
+    canvas.addEventListener("mousemove", (event) => {
+      if (!dragStart) return;
+      const now = canvasPos(event);
+      const x0 = Math.max(0, Math.min(dragStart.x, now.x));
+      const y0 = Math.max(0, Math.min(dragStart.y, now.y));
+      const x1 = Math.min(originalW, Math.max(dragStart.x, now.x));
+      const y1 = Math.min(originalH, Math.max(dragStart.y, now.y));
+      roi = { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+      redraw();
+    });
+
+    canvas.addEventListener("mouseup", () => {
+      if (!dragStart || !roi) return;
+      dragStart = null;
+      setRoi(roi);
+    });
+
+    async function postJson(url, data) {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      });
+      const json = await res.json();
+      if (!res.ok || json.error) throw new Error(json.error || "请求失败");
+      return json;
+    }
+
+    async function pickPath(kind) {
+      const endpoint = kind === "file" ? "/api/pick-file" : "/api/pick-dir";
+      const json = await postJson(endpoint, {});
+      return json.path || "";
+    }
+
+    async function saveRoi() {
+      const current = getRoiFromInputs();
+      const json = await postJson("/api/save-roi", {
+        ...current,
+        imagePath: $("imagePath").value.trim(),
+        roiPath: $("roiPath").value.trim(),
+      });
+      setStatus(`ROI 已保存：${json.roiPath}\n${JSON.stringify(json.roi)}`);
+    }
+
+    async function applyRoi() {
+      const json = await postJson("/api/apply", {
+        roiPath: $("roiPath").value.trim(),
+        inputDir: $("inputDir").value.trim(),
+        outDir: $("outDir").value.trim(),
+        border: $("border").value,
+        gap: $("gap").value,
+        zoomHeightRatio: $("zoomHeightRatio").value,
+        zoomScale: $("zoomScale").value,
+        connectors: $("connectors").checked,
+        scaleRoi: $("scaleRoi").checked,
+      });
+      setStatus(`生成完成：${json.count} 张\n输出示例：\n${json.outputs.slice(0, 5).join("\n")}`);
+    }
+
+    async function listImages() {
+      const dir = $("inputDir").value.trim();
+      const res = await fetch(`/api/list?dir=${encodeURIComponent(dir)}`);
+      const json = await res.json();
+      if (json.error) throw new Error(json.error);
+      setStatus(`找到 ${json.images.length} 张图片：\n${json.images.join("\n")}`);
+    }
+
+    $("loadBtn").onclick = () => loadImage().catch((e) => setStatus(e.message));
+    $("pickImageBtn").onclick = async () => {
+      try {
+        const path = await pickPath("file");
+        if (!path) return;
+        $("imagePath").value = path;
+        updateDerivedPathsFromImage(path, true);
+        await loadImage();
+      } catch (e) {
+        setStatus(e.message);
+      }
+    };
+    $("pickInputBtn").onclick = async () => {
+      try {
+        const path = await pickPath("dir");
+        if (path) $("inputDir").value = path;
+      } catch (e) {
+        setStatus(e.message);
+      }
+    };
+    $("pickOutputBtn").onclick = async () => {
+      try {
+        const path = await pickPath("dir");
+        if (path) $("outDir").value = path;
+      } catch (e) {
+        setStatus(e.message);
+      }
+    };
+    $("clearBtn").onclick = () => { roi = null; redraw(); };
+    $("saveBtn").onclick = () => saveRoi().catch((e) => setStatus(e.message));
+    $("applyBtn").onclick = () => applyRoi().catch((e) => setStatus(e.message));
+    $("listBtn").onclick = () => listImages().catch((e) => setStatus(e.message));
+    ["x", "y", "w", "h"].forEach((id) => {
+      $(id).addEventListener("change", () => setRoi(getRoiFromInputs()));
+    });
+    $("imagePath").addEventListener("change", () => {
+      updateDerivedPathsFromImage($("imagePath").value.trim(), true);
+    });
+    ["border", "connectors"].forEach((id) => {
+      $(id).addEventListener("change", redraw);
+      $(id).addEventListener("input", redraw);
+    });
+
+    setStatus("请选择一张图片开始。");
+  </script>
+</body>
+</html>
